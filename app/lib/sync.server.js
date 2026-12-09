@@ -176,17 +176,39 @@ export async function runOneShotHistoricalEnrichment({ supabase, storeId, sessio
 //   { skipped?: true, reason?: 'already_running'|'no_costs'|'lock_error',
 //     evaluated, updated, sku, exact, fuzzy, sibling_avg, fallback_avg, none, variant_id }
 // ------------------------------------------------------------
+const COGS_LOCK_STALE_MS = 15 * 60 * 1000;
+
 export async function retroactiveCOGSMatch(supabase, storeId) {
   // ---- acquire lock (compare-and-set update) ----
-  const { data: locked, error: lockErr } = await supabase
+  const lockPatch = () => ({
+    cogs_match_in_progress: true,
+    cogs_match_started_at: new Date().toISOString(),
+  });
+  let { data: locked, error: lockErr } = await supabase
     .from('stores')
-    .update({
-      cogs_match_in_progress: true,
-      cogs_match_started_at: new Date().toISOString(),
-    })
+    .update(lockPatch())
     .eq('store_id', storeId)
     .eq('cogs_match_in_progress', false)
     .select('store_id');
+
+  // Stale-lock takeover. The lock is released in a `finally`, which never
+  // runs if the process dies mid-rematch (crash, deploy, OOM). Without this
+  // the flag stays true forever and the store silently stops getting COGS
+  // (trendy-homes was stuck from 2026-10-07 to 2026-12-09). A real run takes
+  // seconds, so a lock older than COGS_LOCK_STALE_MS has no live owner.
+  if (!lockErr && !locked?.length) {
+    const staleBefore = new Date(Date.now() - COGS_LOCK_STALE_MS).toISOString();
+    ({ data: locked, error: lockErr } = await supabase
+      .from('stores')
+      .update(lockPatch())
+      .eq('store_id', storeId)
+      .eq('cogs_match_in_progress', true)
+      .or(`cogs_match_started_at.is.null,cogs_match_started_at.lt.${staleBefore}`)
+      .select('store_id'));
+    if (locked?.length) {
+      console.warn(`[rematch ${storeId}] took over stale lock (older than ${COGS_LOCK_STALE_MS / 60000} min)`);
+    }
+  }
 
   if (lockErr) {
     console.error(`[rematch ${storeId}] lock acquire failed:`, lockErr);
