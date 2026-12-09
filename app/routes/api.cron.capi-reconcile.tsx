@@ -46,6 +46,16 @@ import { unauthenticated } from "../shopify.server";
 // Auth: x-cron-secret header (matches existing api.cron.* pattern).
 
 const LOOKBACK_MS = 2 * 60 * 60 * 1000;
+// Outage recovery: POST ?lookbackHours=N widens the window for one run so
+// Purchases missed while the app was down can be replayed. Capped at 7 days
+// because Meta rejects CAPI events with an event_time older than that.
+const MAX_LOOKBACK_HOURS = 7 * 24;
+
+function resolveLookbackMs(request: Request): number {
+  const raw = Number(new URL(request.url).searchParams.get("lookbackHours"));
+  if (!Number.isFinite(raw) || raw <= 0) return LOOKBACK_MS;
+  return Math.min(raw, MAX_LOOKBACK_HOURS) * 60 * 60 * 1000;
+}
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   if (!verifyCronSecret(request)) {
@@ -62,7 +72,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     .select("store_id")
     .eq("status", "active");
 
-  const sinceIso = new Date(Date.now() - LOOKBACK_MS).toISOString();
+  const sinceIso = new Date(Date.now() - resolveLookbackMs(request)).toISOString();
   const summary = {
     shops: 0,
     ordersChecked: 0,
@@ -118,7 +128,7 @@ async function reconcileShop({
     new URLSearchParams({
       created_at_min: sinceIso,
       status: "any",
-      limit: "100",
+      limit: "250",
     });
 
   const r = await fetch(url, {
