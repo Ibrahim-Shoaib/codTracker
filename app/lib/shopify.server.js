@@ -1,3 +1,4 @@
+import { fetch } from "./http.server.js";
 // Shopify Admin API client — uses REST with session accessToken.
 // This file is the Admin API helper, distinct from app/shopify.server.ts (app config).
 

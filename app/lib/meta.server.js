@@ -1,3 +1,4 @@
+import { fetch } from "./http.server.js";
 // Keep in lockstep with meta-capi.server.js / meta-pixel.server.js (v24.0).
 // v21.0 (Oct 2024) is inside Meta's ~2-year sunset horizon; the insights and
 // OAuth endpoints used here are unchanged across v21→v24.

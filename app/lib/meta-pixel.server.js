@@ -1,3 +1,4 @@
+import { fetch } from "./http.server.js";
 // Meta Pixel Tracking — Facebook Login for Business (FBL4B) flow + Graph helpers.
 //
 // Distinct from app/lib/meta.server.js, which handles the older `ads_read`

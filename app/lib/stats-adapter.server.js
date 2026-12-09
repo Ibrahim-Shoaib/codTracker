@@ -1,3 +1,4 @@
+import { fetch } from "./http.server.js";
 // Source-Adapter pattern for the dashboard's data layer.
 //
 // The dashboard (app/routes/app._index.tsx) used to call the

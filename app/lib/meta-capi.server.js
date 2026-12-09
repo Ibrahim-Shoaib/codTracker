@@ -1,3 +1,4 @@
+import { fetch } from "./http.server.js";
 // Meta Conversions API sender + retry queue management.
 //
 // Hot path:

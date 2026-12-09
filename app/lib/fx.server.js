@@ -1,3 +1,4 @@
+import { fetch } from "./http.server.js";
 // FX rate cache + on-demand fetcher. Used at INGEST time by the Meta
 // spend pipeline when the ad account's currency differs from the
 // store's currency (e.g. a Pakistani merchant who set up their Meta

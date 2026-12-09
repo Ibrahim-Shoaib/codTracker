@@ -13,6 +13,17 @@ import { addDocumentResponseHeaders } from "./shopify.server";
 // deferred query or the panel's <Await> rejects into its errorElement.
 export const streamTimeout = 15000;
 
+// Last line of defence for a single-process server: a stray rejected promise
+// (e.g. from a third-party stream/abort path) must be logged, not allowed to
+// take the whole app down for every merchant. Node's default is to crash.
+const g = globalThis as { __codprofitRejectionGuard?: boolean };
+if (!g.__codprofitRejectionGuard) {
+  g.__codprofitRejectionGuard = true;
+  process.on("unhandledRejection", (reason) => {
+    console.error("[unhandledRejection]", reason);
+  });
+}
+
 export default async function handleRequest(
   request: Request,
   responseStatusCode: number,
